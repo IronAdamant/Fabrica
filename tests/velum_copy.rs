@@ -56,7 +56,7 @@ const VELUM_V036_STAMPS: &[(&str, &str)] = &[
     ),
     (
         "root.rs",
-        "c9138164bc5ec53fd1afc2c1650a299052b50bad13e33e385c2aac2bc8d1163e",
+        "dfdad08d597fc9a9f80e6bab7831c61f90e4560ecbc3dee182372dff03dd8a7e",
     ),
     (
         "stamp.rs",
