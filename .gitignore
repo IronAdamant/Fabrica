@@ -1,0 +1,4 @@
+/target/
+.fabrica/
+*.tmp
+*.bak

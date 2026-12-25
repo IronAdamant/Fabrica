@@ -1,0 +1,514 @@
+# Fabrica embedded declarative offline toolchain catalog.
+# Zero network fetches; zero pipe-to-shell scripts; verified native channels only.
+
+[[tool]]
+name = "git"
+binaries = ["git"]
+stage = "vcs"
+category = "core-secops"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id Git.Git | apt | dnf | pacman | brew"
+spdx_license = "GPL-2.0-only"
+license_category = "strong_copyleft_cli"
+offline_flags = ["--no-optional-locks"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Git.Git", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "git"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "git"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "git"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "git"] },
+]
+
+[[tool]]
+name = "ast-grep"
+binaries = ["ast-grep", "sg"]
+stage = "ast"
+category = "core-secops"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "cargo install --locked ast-grep | scoop | brew"
+spdx_license = "MIT"
+license_category = "permissive"
+offline_flags = ["--config", "tools/ast-grep/sgconfig.yml"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "ast-grep"] },
+  { os = "any", manager = "cargo", argv = ["cargo", "install", "--locked", "ast-grep"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "ast-grep"] },
+]
+
+[[tool]]
+name = "opengrep"
+binaries = ["opengrep"]
+stage = "secops"
+category = "core-secops"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "brew | scoop"
+spdx_license = "LGPL-2.1-only"
+license_category = "weak_copyleft_cli"
+offline_flags = ["--metrics=off"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "opengrep"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "opengrep"] },
+]
+
+[[tool]]
+name = "trivy"
+binaries = ["trivy"]
+stage = "secops"
+category = "core-secops"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id AquaSecurity.Trivy | brew | apt | pacman"
+spdx_license = "Apache-2.0"
+license_category = "permissive"
+offline_flags = ["--offline-scan", "--skip-db-update", "--disable-telemetry"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "AquaSecurity.Trivy", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "trivy"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "trivy"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "trivy"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "trivy"] },
+]
+
+[[tool]]
+name = "gitleaks"
+binaries = ["gitleaks"]
+stage = "secops"
+category = "core-secops"
+ecosystems = ["*"]
+version_args = ["version"]
+channel_summary = "winget --exact --id Gitleaks.Gitleaks | brew | scoop | go install"
+spdx_license = "MIT"
+license_category = "permissive"
+offline_flags = ["--no-git", "--redact"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Gitleaks.Gitleaks", "--silent", "--accept-package-agreements"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "gitleaks"] },
+  { os = "any", manager = "go", argv = ["go", "install", "github.com/gitleaks/gitleaks/v8@v8.21.2"] },
+]
+
+[[tool]]
+name = "lychee"
+binaries = ["lychee"]
+stage = "docs"
+category = "docs-hygiene"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "cargo install --locked lychee | brew | scoop"
+spdx_license = "Apache-2.0 OR MIT"
+license_category = "permissive"
+offline_flags = ["--offline"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "lychee"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "lychee"] },
+  { os = "any", manager = "cargo", argv = ["cargo", "install", "--locked", "lychee"] },
+]
+
+[[tool]]
+name = "rumdl"
+binaries = ["rumdl"]
+stage = "docs"
+category = "docs-hygiene"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "cargo install --locked rumdl | uv tool install rumdl"
+spdx_license = "MIT"
+license_category = "permissive"
+offline_flags = ["check", "--no-cache"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "any", manager = "cargo", argv = ["cargo", "install", "--locked", "rumdl"] },
+  { os = "any", manager = "uv", argv = ["uv", "tool", "install", "rumdl"] },
+]
+
+[[tool]]
+name = "typos"
+binaries = ["typos"]
+stage = "docs"
+category = "docs-hygiene"
+ecosystems = ["*"]
+version_args = ["--version"]
+channel_summary = "cargo install --locked typos-cli | brew | scoop"
+spdx_license = "MIT OR Apache-2.0"
+license_category = "permissive"
+offline_flags = ["--format", "brief"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "typos"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "typos-cli"] },
+  { os = "any", manager = "cargo", argv = ["cargo", "install", "--locked", "typos-cli"] },
+]
+
+[[tool]]
+name = "rustc"
+binaries = ["rustc"]
+stage = "compiler"
+category = "rust"
+ecosystems = ["rust"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id Rustlang.Rustup | apt | dnf | pacman | brew"
+spdx_license = "MIT OR Apache-2.0"
+license_category = "permissive"
+offline_flags = ["--edition=2021"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Rustlang.Rustup", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "rustc", "cargo"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "rust", "cargo"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "rust"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "rustup"] },
+]
+
+[[tool]]
+name = "cargo"
+binaries = ["cargo"]
+stage = "build"
+category = "rust"
+ecosystems = ["rust"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id Rustlang.Rustup | apt | dnf | pacman | brew"
+spdx_license = "MIT OR Apache-2.0"
+license_category = "permissive"
+offline_flags = ["--offline", "--locked"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Rustlang.Rustup", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "cargo"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "cargo"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "rust"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "rustup"] },
+]
+
+[[tool]]
+name = "clang"
+binaries = ["clang"]
+stage = "compiler"
+category = "cpp"
+ecosystems = ["cpp"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id LLVM.LLVM | apt | dnf | pacman | brew"
+spdx_license = "Apache-2.0 WITH LLVM-exception"
+license_category = "permissive"
+offline_flags = ["-fno-caret-diagnostics"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "LLVM.LLVM", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "clang"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "clang"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "clang"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "llvm"] },
+]
+
+[[tool]]
+name = "clang-format"
+binaries = ["clang-format"]
+stage = "format"
+category = "cpp"
+ecosystems = ["cpp", "shaders"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id LLVM.LLVM | apt | dnf | pacman | brew"
+spdx_license = "Apache-2.0 WITH LLVM-exception"
+license_category = "permissive"
+offline_flags = ["--style=file", "--dry-run", "--Werror"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "LLVM.LLVM", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "clang-format"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "clang-tools-extra"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "clang"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "clang-format"] },
+]
+
+[[tool]]
+name = "clang-tidy"
+binaries = ["clang-tidy"]
+stage = "lint"
+category = "cpp"
+ecosystems = ["cpp"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id LLVM.LLVM | apt | dnf | pacman | brew"
+spdx_license = "Apache-2.0 WITH LLVM-exception"
+license_category = "permissive"
+offline_flags = ["--quiet"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "LLVM.LLVM", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "clang-tidy"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "clang-tools-extra"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "clang"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "llvm"] },
+]
+
+[[tool]]
+name = "cmake"
+binaries = ["cmake"]
+stage = "build"
+category = "cpp"
+ecosystems = ["cpp"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id Kitware.CMake | apt | dnf | pacman | brew"
+spdx_license = "BSD-3-Clause"
+license_category = "permissive"
+offline_flags = ["--fresh"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Kitware.CMake", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "cmake"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "cmake"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "cmake"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "cmake"] },
+]
+
+[[tool]]
+name = "go"
+binaries = ["go"]
+stage = "compiler"
+category = "go"
+ecosystems = ["go"]
+version_args = ["version"]
+channel_summary = "winget --exact --id GoLang.Go | apt | dnf | pacman | brew"
+spdx_license = "BSD-3-Clause"
+license_category = "permissive"
+offline_flags = ["-mod=readonly"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "GoLang.Go", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "golang-go"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "golang"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "go"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "go"] },
+]
+
+[[tool]]
+name = "golangci-lint"
+binaries = ["golangci-lint"]
+stage = "lint"
+category = "go"
+ecosystems = ["go"]
+version_args = ["--version"]
+channel_summary = "go install (sum.golang.org) | brew | scoop"
+spdx_license = "GPL-3.0-only"
+license_category = "strong_copyleft_cli"
+offline_flags = ["--modules-download-mode=readonly"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "golangci-lint"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "golangci-lint"] },
+  { os = "any", manager = "go", argv = ["go", "install", "github.com/golangci/golangci-lint/cmd/golangci-lint@v1.62.2"] },
+]
+
+[[tool]]
+name = "dotnet"
+binaries = ["dotnet"]
+stage = "compiler"
+category = "dotnet"
+ecosystems = ["dotnet"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id Microsoft.DotNet.SDK.8 | apt | dnf | brew"
+spdx_license = "MIT"
+license_category = "permissive"
+offline_flags = ["--no-restore", "--nologo"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Microsoft.DotNet.SDK.8", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "dotnet-sdk-8.0"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "dotnet-sdk-8.0"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "dotnet-sdk"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "dotnet"] },
+]
+
+[[tool]]
+name = "python"
+binaries = ["python3", "python"]
+stage = "runtime"
+category = "python"
+ecosystems = ["python"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id Python.Python.3.12 | apt | dnf | pacman | brew"
+spdx_license = "PSF-2.0"
+license_category = "permissive"
+offline_flags = ["-I", "-B"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "Python.Python.3.12", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "python3"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "python3"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "python"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "python@3.12"] },
+]
+
+[[tool]]
+name = "ruff"
+binaries = ["ruff"]
+stage = "lint"
+category = "python"
+ecosystems = ["python"]
+version_args = ["--version"]
+channel_summary = "uv tool install ruff | winget --exact --id astral-sh.ruff | brew"
+spdx_license = "MIT"
+license_category = "permissive"
+offline_flags = ["--no-cache"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "any", manager = "uv", argv = ["uv", "tool", "install", "ruff"] },
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "astral-sh.ruff", "--silent", "--accept-package-agreements"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "ruff"] },
+]
+
+[[tool]]
+name = "php"
+binaries = ["php"]
+stage = "runtime"
+category = "php"
+ecosystems = ["php"]
+version_args = ["--version"]
+channel_summary = "scoop | apt | dnf | brew"
+spdx_license = "PHP-3.01"
+license_category = "permissive"
+offline_flags = ["-n"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "php"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "php-cli"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "php-cli"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "php"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "php"] },
+]
+
+[[tool]]
+name = "node"
+binaries = ["node"]
+stage = "runtime"
+category = "node"
+ecosystems = ["node"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id OpenJS.NodeJS.LTS | apt | dnf | pacman | brew"
+spdx_license = "MIT"
+license_category = "permissive"
+offline_flags = ["--disallow-code-generation-from-strings"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "OpenJS.NodeJS.LTS", "--silent", "--accept-package-agreements"] },
+  { os = "linux", manager = "apt", argv = ["apt-get", "install", "-y", "nodejs"] },
+  { os = "linux", manager = "dnf", argv = ["dnf", "install", "-y", "nodejs"] },
+  { os = "linux", manager = "pacman", argv = ["pacman", "-S", "--noconfirm", "nodejs"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "node"] },
+]
+
+[[tool]]
+name = "npm"
+binaries = ["npm"]
+stage = "build"
+category = "node"
+ecosystems = ["node"]
+version_args = ["--version"]
+channel_summary = "npm install --ignore-scripts (bundled with OpenJS.NodeJS.LTS)"
+spdx_license = "Artistic-2.0"
+license_category = "permissive"
+offline_flags = ["--ignore-scripts", "--offline"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "any", manager = "npm", argv = ["npm", "install", "-g", "--ignore-scripts", "npm@10"] },
+]
+
+[[tool]]
+name = "hadolint"
+binaries = ["hadolint"]
+stage = "lint"
+category = "containers"
+ecosystems = ["containers"]
+version_args = ["--version"]
+channel_summary = "scoop | brew"
+spdx_license = "GPL-3.0-only"
+license_category = "strong_copyleft_cli"
+offline_flags = ["--no-color"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "hadolint"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "hadolint"] },
+]
+
+[[tool]]
+name = "naga"
+binaries = ["naga"]
+stage = "lint"
+category = "shaders"
+ecosystems = ["shaders"]
+version_args = ["--version"]
+channel_summary = "cargo install --locked naga-cli"
+spdx_license = "MIT OR Apache-2.0"
+license_category = "permissive"
+offline_flags = ["--validate", "all"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "any", manager = "cargo", argv = ["cargo", "install", "--locked", "naga-cli"] },
+]
+
+[[tool]]
+name = "tflint"
+binaries = ["tflint"]
+stage = "lint"
+category = "terraform"
+ecosystems = ["terraform"]
+version_args = ["--version"]
+channel_summary = "winget --exact --id TerraformLinters.tflint | brew | scoop"
+spdx_license = "MPL-2.0"
+license_category = "weak_copyleft_cli"
+offline_flags = ["--no-color", "--call-module-type=none"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = false
+channels = [
+  { os = "windows", manager = "winget", argv = ["winget", "install", "--exact", "--id", "TerraformLinters.tflint", "--silent", "--accept-package-agreements"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "tflint"] },
+]
+
+[[tool]]
+name = "wasm-opt"
+binaries = ["wasm-opt"]
+stage = "wasm"
+category = "rust"
+ecosystems = ["rust", "cpp"]
+version_args = ["--version"]
+channel_summary = "cargo install --locked wasm-opt | brew | scoop (shim-isolated)"
+spdx_license = "Apache-2.0"
+license_category = "permissive"
+offline_flags = ["-Oz"]
+supported_os = ["windows", "linux", "macos"]
+isolate_shim = true
+channels = [
+  { os = "windows", manager = "scoop", argv = ["scoop", "install", "binaryen"] },
+  { os = "macos", manager = "brew", argv = ["brew", "install", "binaryen"] },
+  { os = "any", manager = "cargo", argv = ["cargo", "install", "--locked", "wasm-opt"] },
+]

@@ -1,0 +1,25 @@
+[package]
+name = "fabrica"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.83"
+license = "MIT"
+publish = false
+description = "Standalone pure-std Rust declarative offline toolchain provisioner (interactive TTY only), atomic non-clobbering greenfield/brownfield baseline manager, and SecOps/SPDX compliance auditor."
+readme = "README.md"
+autobins = false
+default-run = "fabrica"
+
+[dependencies]
+
+[dev-dependencies]
+
+[build-dependencies]
+
+[[bin]]
+name = "fabrica"
+path = "src/main.rs"
+
+[[bin]]
+name = "fabrica-mcp"
+path = "src/bin/fabrica-mcp.rs"

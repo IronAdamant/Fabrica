@@ -1,0 +1,274 @@
+//! Shared repository path-containment and Windows path-hygiene guard (`PathGuard`).
+//!
+//! First principles: centralises canonical root containment (`is_within_root`),
+//! Windows device-prefix & reserved DOS device-name checks, NTFS `.git`/`.sigillum`
+//! alias detection, and safe report output path resolution so `ecosystems`,
+//! `audit`, and `baseline` enforce identical fail-closed path invariants.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use crate::velum::root::{has_ntfs_ads, normalize_separators, strip_verbatim_prefix};
+
+/// Namespace type grouping Fabrica's shared repository path-safety helpers.
+pub struct PathGuard;
+
+impl PathGuard {
+    /// Validates and prepares a report output path strictly contained within `project_root`,
+    /// refusing Windows device prefixes, reserved DOS device names, NTFS ADS, `..`,
+    /// `.git`/`.sigillum` internals (including NTFS trailing dot/space aliases), and symlinks.
+    pub fn ensure_contained_output_path(
+        project_root: &Path,
+        out_path: &Path,
+    ) -> Result<PathBuf, String> {
+        ensure_contained_output_path(project_root, out_path)
+    }
+}
+
+/// Verifies `candidate` stays strictly inside `canon_root` on component boundaries.
+pub fn is_within_root(candidate: &Path, canon_root: &Path) -> bool {
+    let c = normalize_separators(candidate);
+    let r = normalize_separators(canon_root);
+    let r_trim = r.trim_end_matches('/');
+    let (c_cmp, r_cmp) = if cfg!(windows) {
+        (c.to_ascii_lowercase(), r_trim.to_ascii_lowercase())
+    } else {
+        (c, r_trim.to_string())
+    };
+    c_cmp == r_cmp
+        || c_cmp
+            .strip_prefix(&r_cmp)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// Returns `true` when `raw` begins with a Windows verbatim/device namespace prefix
+/// (`\\?\`, `\\.\`, `//?/`, `//./`, `\??\`, `/??/`).
+pub fn has_windows_device_prefix(raw: &str) -> bool {
+    let b = raw.as_bytes();
+    let match_ns = |bs: &[u8; 3], fs: &[u8; 3]| {
+        b.len() >= 3
+            && (&b[..3] == bs || &b[..3] == fs)
+            && (b.len() == 3 || b[3] == b'\\' || b[3] == b'/')
+    };
+    match_ns(br"\\?", b"//?")
+        || match_ns(br"\\.", b"//.")
+        || (b.len() >= 4 && (&b[..4] == br"\??\" || &b[..4] == b"/??/"))
+}
+
+/// Returns `Some(".git" | ".sigillum")` when `seg` targets a protected internal directory
+/// after stripping ADS suffixes and NTFS trailing ASCII spaces/dots (case-insensitive).
+pub fn forbidden_internal_dir(seg: &str) -> Option<&'static str> {
+    let base = seg
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches([' ', '.']);
+    if base.eq_ignore_ascii_case(".git") {
+        Some(".git")
+    } else if base.eq_ignore_ascii_case(".sigillum") {
+        Some(".sigillum")
+    } else {
+        None
+    }
+}
+
+/// Returns `true` when `seg` matches a Windows reserved DOS device name (`CON`, `PRN`,
+/// `AUX`, `NUL`, `COM1..9`, `LPT1..9`, `CONIN$`, `CONOUT$`, `CLOCK$`), with or without
+/// file extensions, ADS suffixes, or trailing dots/spaces.
+pub fn is_reserved_dos_device_segment(seg: &str) -> bool {
+    let trimmed = seg
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches([' ', '.']);
+    let stem = trimmed
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ');
+    let b = stem.as_bytes();
+    (b.len() == 3
+        && ["CON", "PRN", "AUX", "NUL"]
+            .iter()
+            .any(|d| stem.eq_ignore_ascii_case(d)))
+        || (b.len() == 4
+            && (b[..3].eq_ignore_ascii_case(b"COM") || b[..3].eq_ignore_ascii_case(b"LPT"))
+            && matches!(b[3], b'1'..=b'9'))
+        || ["CONIN$", "CONOUT$", "CLOCK$"]
+            .iter()
+            .any(|d| stem.eq_ignore_ascii_case(d))
+}
+
+/// Validates and prepares a report output path strictly contained within `project_root`.
+pub fn ensure_contained_output_path(
+    project_root: &Path,
+    out_path: &Path,
+) -> Result<PathBuf, String> {
+    let raw = out_path.to_string_lossy();
+    if raw.trim().is_empty() || raw.contains('\0') {
+        return Err("audit output path is empty or contains NUL".to_string());
+    }
+    if has_windows_device_prefix(&raw) {
+        return Err(format!(
+            "refusing Windows device prefix in audit output path '{raw}'"
+        ));
+    }
+    if has_ntfs_ads(out_path) {
+        return Err(format!("refusing NTFS alternate data stream path '{raw}'"));
+    }
+    for comp in out_path.components() {
+        if matches!(comp, Component::ParentDir) {
+            return Err(format!(
+                "refusing path traversal ('..') in audit output path '{raw}'"
+            ));
+        }
+    }
+    let canon_root = fs::canonicalize(project_root)
+        .map(|p| strip_verbatim_prefix(&p))
+        .map_err(|e| format!("failed to canonicalize project root: {e}"))?;
+    let rel_segments = extract_contained_rel_segments(&canon_root, out_path)?;
+    ensure_contained_target(&canon_root, &rel_segments)
+}
+
+fn check_safe_segment(seg: &str, context: &str) -> Result<(), String> {
+    if let Some(dir) = forbidden_internal_dir(seg) {
+        return Err(format!(
+            "refusing audit output path inside {dir} internals: '{context}'"
+        ));
+    }
+    if is_reserved_dos_device_segment(seg) {
+        return Err(format!(
+            "refusing Windows reserved DOS device name '{seg}' in audit output path '{context}'"
+        ));
+    }
+    Ok(())
+}
+
+fn check_safe_path_components(path: &Path) -> Result<(), String> {
+    let ctx = normalize_separators(path);
+    for comp in path.components() {
+        if let Component::Normal(s) = comp {
+            check_safe_segment(&s.to_string_lossy(), &ctx)?;
+        }
+    }
+    Ok(())
+}
+
+fn extract_contained_rel_segments(
+    canon_root: &Path,
+    out_path: &Path,
+) -> Result<Vec<String>, String> {
+    let raw_str = out_path.to_string_lossy();
+    if has_windows_device_prefix(&raw_str) {
+        return Err(format!(
+            "refusing Windows device prefix in audit output path '{raw_str}'"
+        ));
+    }
+    let raw_target = if out_path.is_absolute() {
+        strip_verbatim_prefix(out_path)
+    } else {
+        canon_root.join(out_path)
+    };
+    let norm_root = normalize_separators(canon_root);
+    let root_trim = norm_root.trim_end_matches('/');
+    let norm_target = normalize_separators(&raw_target);
+    let (t_cmp, r_cmp) = if cfg!(windows) {
+        (
+            norm_target.to_ascii_lowercase(),
+            root_trim.to_ascii_lowercase(),
+        )
+    } else {
+        (norm_target.clone(), root_trim.to_string())
+    };
+    let rest_len = if let Some(rest) = t_cmp.strip_prefix(&r_cmp) {
+        if let Some(after_slash) = rest.strip_prefix('/') {
+            after_slash.len()
+        } else {
+            return Err(format!(
+                "refusing audit output path escaping project root: '{}'",
+                out_path.display()
+            ));
+        }
+    } else {
+        return Err(format!(
+            "refusing audit output path outside project root: '{}'",
+            out_path.display()
+        ));
+    };
+    let rel = &norm_target[norm_target.len() - rest_len..];
+    let segs: Vec<String> = rel
+        .split('/')
+        .filter(|s| !s.is_empty() && *s != ".")
+        .map(str::to_string)
+        .collect();
+    if segs.is_empty() {
+        return Err("audit output path must name a file inside project root".to_string());
+    }
+    for seg in &segs {
+        check_safe_segment(seg, &raw_str)?;
+    }
+    Ok(segs)
+}
+
+fn ensure_contained_target(canon_root: &Path, segments: &[String]) -> Result<PathBuf, String> {
+    let mut cur = canon_root.to_path_buf();
+    for (idx, seg) in segments.iter().enumerate() {
+        check_safe_segment(seg, seg)?;
+        cur.push(seg);
+        let is_last = idx + 1 == segments.len();
+        let mut exists = false;
+        match fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                exists = true;
+                if meta.file_type().is_symlink() {
+                    return Err(format!(
+                        "refusing symlink component '{}' in audit output path",
+                        normalize_separators(&cur)
+                    ));
+                }
+                if is_last && meta.is_dir() {
+                    return Err(format!(
+                        "refusing directory audit output target '{}'",
+                        normalize_separators(&cur)
+                    ));
+                }
+                if !is_last && !meta.is_dir() {
+                    return Err(format!(
+                        "audit output parent '{}' is not a directory",
+                        normalize_separators(&cur)
+                    ));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if !is_last {
+                    fs::create_dir(&cur).map_err(|err| {
+                        format!(
+                            "failed to create audit output directory '{}': {err}",
+                            normalize_separators(&cur)
+                        )
+                    })?;
+                    exists = true;
+                }
+            }
+            Err(e) => {
+                return Err(format!(
+                    "cannot inspect audit output path '{}': {e}",
+                    normalize_separators(&cur)
+                ));
+            }
+        }
+        if !is_last || exists {
+            let canon_cur = fs::canonicalize(&cur)
+                .map(|p| strip_verbatim_prefix(&p))
+                .map_err(|e| format!("failed to canonicalize '{}': {e}", cur.display()))?;
+            if !is_within_root(&canon_cur, canon_root) {
+                return Err(format!(
+                    "refusing audit output directory escaping project root: '{}'",
+                    normalize_separators(&canon_cur)
+                ));
+            }
+            check_safe_path_components(&canon_cur)?;
+        }
+    }
+    Ok(cur)
+}
