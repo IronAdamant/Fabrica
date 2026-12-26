@@ -28,7 +28,29 @@ struct TempDir {
 
 impl TempDir {
     fn new(tag: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("fabrica_p2_{tag}_{}", id_hex(8)));
+        let base = {
+            let td = std::env::temp_dir();
+            #[cfg(unix)]
+            {
+                let s = td.to_string_lossy();
+                if s == "/tmp"
+                    || s.starts_with("/tmp/")
+                    || s == "/var/tmp"
+                    || s.starts_with("/var/tmp/")
+                {
+                    std::env::var_os("HOME")
+                        .map(|h| PathBuf::from(h).join(".cache").join("fabrica-test-tmp"))
+                        .unwrap_or(td)
+                } else {
+                    td
+                }
+            }
+            #[cfg(not(unix))]
+            {
+                td
+            }
+        };
+        let path = base.join(format!("fabrica_p2_{tag}_{}", id_hex(8)));
         fs::create_dir_all(&path).expect("create temp dir");
         Self { path }
     }
