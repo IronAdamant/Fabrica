@@ -1,26 +1,38 @@
 # Fabrica
 
-**Standalone, zero-dependency Rust declarative offline toolchain provisioner, non-clobbering greenfield/brownfield baseline manager, and SecOps/SPDX compliance auditor.**
+**Inspect which offline developer tools are installed, add missing starter configs without ever overwriting existing ones, and export a license/security audit.**
 
-> **Status (`v0.2.0`):** Pure-`std` Rust implementation, unit/integration test suites, and `Velum v0.3.0` embedded verification are complete. Binaries `fabrica` and `fabrica-mcp` build and install cleanly with zero external dependencies. See [COMPLETE_PROJECT_DOCUMENTATION.md](COMPLETE_PROJECT_DOCUMENTATION.md) and [wiki-local/spec-project.md](wiki-local/spec-project.md).
+> **Status (`v0.2.0`):** Complete, pure-`std` Rust (`fabrica` CLI + `fabrica-mcp` read-only stdio server), `#![forbid(unsafe_code)]`, zero external crates, verified against `Velum v0.3.6`. See [COMPLETE_PROJECT_DOCUMENTATION.md](COMPLETE_PROJECT_DOCUMENTATION.md) and [wiki-local/spec-project.md](wiki-local/spec-project.md).
 
 ---
 
-## Why It Matters (Plain English)
+## What It Does (Plain English)
 
-Think of **Fabrica** (*Latin: "military workshop / armory"*) like a **disciplined toolroom quartermaster that inspects your bench, lays down missing safety fixtures without ever overwriting existing workshop gear, and hands you a clean compliance ledger**:
+Think of **Fabrica** (*Latin: "workshop / armory"*) as a **disciplined toolroom quartermaster that checks your bench, lays down missing safety fixtures without touching your existing setup, and hands you a clean inventory**:
 
-- **Zero silent installs & zero pipe-to-shell:** AI coding agents can call `fabrica probe --json` to see an honest 5-state inventory of offline compilers, linters, and scanners — never triggering installs behind your back. Actual installation (`fabrica provision`) runs **strictly** when a human invokes it in an interactive terminal and uses only verified native package channels (`winget --exact --id`, `scoop`, `apt`, `dnf`, `pacman`, `brew`, `cargo install --locked`, `uv tool install`, `go install`) with zero `curl | sh` or `irm | iex`.
-- **Greenfield rigor without brownfield destruction:** `fabrica baseline --apply-missing` creates missing starter configs (`.clang-format` fenced strictly to C/C++/HLSL/GLSL, `.clang-tidy`, `Directory.Build.props`, starter `ast-grep` anti-smuggling rule packs, `!ENABLE_SANITIZERS` allocator guards) using OS-atomic `O_CREAT | O_EXCL` (`create_new(true)`). Existing brownfield configs are physically impossible to clobber.
-- **Catches `PATH` shadowing & hidden user-local bins:** Probes both `PATH` and user-local bin directories (`~/.local/bin`, `~/.bin`, `~/.cargo/bin`, Python `Scripts`) and flags duplicate shadowed executables before a rogue or stale shim hijacks a build.
-- **1-to-1 SecOps & SPDX Compliance Audit:** Generates a live Markdown inventory and matching RFC 4180 CSV sidecar capturing tool version, channel, SPDX license, out-of-process copyleft posture, mandatory offline/no-telemetry flags, and `PATH` shadowing status.
+- **Zero silent installs & zero `curl | sh`:** `fabrica probe --json` gives developers and AI assistants an honest 5-state list of installed compilers, linters, and scanners without installing anything behind your back. Actual installs (`fabrica provision`) run **only** when a human invokes them in an interactive terminal using verified package managers (`winget`, `scoop`, `apt`, `dnf`, `pacman`, `brew`, `cargo install --locked`, `uv`, `go install`).
+- **Safe starter configs for new repos, zero clobbering on existing repos:** `fabrica baseline --apply-missing` writes missing starter configs (`.clang-format`, `.clang-tidy`, `Directory.Build.props`, `ast-grep` rules, sanitizer allocator guards) using OS-atomic non-overwrite creation—existing files can never be overwritten.
+- **Spots `PATH` shadowing before it bites you:** Scans both `PATH` and user-local bin folders (`~/.local/bin`, `~/.bin`, `~/.cargo/bin`, Python `Scripts`) and flags duplicate executables so a stale shim can't silently hijack a build.
+- **Matching Markdown + CSV compliance reports:** `fabrica audit` generates a 1-to-1 Markdown table and RFC 4180 CSV listing versions, install channels, SPDX licenses, offline/no-telemetry flags, and shadowing warnings.
 
-### Everyday Examples
+### Common Workflows
 
-- **Checking which offline tools are installed in a repo:** Run `fabrica probe --json` to detect active ecosystems (`Cargo.toml`, `CMakeLists.txt`, `go.mod`, `*.csproj`, `pyproject.toml`, `package.json`, `Dockerfile`, shaders, Terraform), check `PATH` shadowing, and emit a uniform 5-state `tool_ledger`.
-- **Auditing supply-chain & SPDX compliance:** Run `fabrica audit --out-md reports/secops.md --out-csv reports/secops.csv` for a 1-to-1 Markdown + RFC 4180 CSV audit.
-- **Bootstrapping missing greenfield baselines safely:** Run `fabrica baseline --check` to preview missing baselines, or `fabrica baseline --apply-missing` to write only missing files atomically without touching existing brownfield configs.
-- **Explicitly installing selected tool categories (human terminal only):** Run `fabrica provision` interactively on a clean git worktree.
+- **Check what's installed for a repo:** `fabrica probe --json` detects languages (`Cargo.toml`, `CMakeLists.txt`, `go.mod`, `*.csproj`, `pyproject.toml`, `package.json`, `Dockerfile`, shaders, Terraform) and checks every matching offline tool.
+- **Export a security/license audit:** `fabrica audit --out-md reports/secops.md --out-csv reports/secops.csv`
+- **Add missing starter configs safely:** `fabrica baseline --check` to preview, then `fabrica baseline --apply-missing` to create only missing files.
+- **Install missing tools interactively (human terminal only):** `fabrica provision` on a clean git worktree.
+
+### Install from Source
+
+Requires Rust `1.83+` (zero external dependencies):
+
+```sh
+git clone https://github.com/IronAdamant/Fabrica && cd Fabrica
+cargo install --path . --locked   # installs `fabrica` and `fabrica-mcp`
+fabrica ready --json
+```
+
+> Everything below this line is the **Technical Reference**.
 
 ---
 
@@ -96,7 +108,7 @@ Fabrica is a strictly **pure-`std` Rust** binary (`rust-toolchain.toml` pinned t
 
 ## Documentation Map
 
-- [COMPLETE_PROJECT_DOCUMENTATION.md](COMPLETE_PROJECT_DOCUMENTATION.md) — Full file and planned module inventory.
+- [COMPLETE_PROJECT_DOCUMENTATION.md](COMPLETE_PROJECT_DOCUMENTATION.md) — Full file and module inventory.
 - [LLM_Development.md](LLM_Development.md) — Chronological development log and phase tracker.
 - [wiki-local/index.md](wiki-local/index.md) — Architecture diagram and complete wiki navigation.
 - [wiki-local/spec-project.md](wiki-local/spec-project.md) — Full Phase 0.0 engineering specification.

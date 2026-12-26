@@ -169,7 +169,13 @@ fn extract_contained_rel_segments(
         #[cfg(target_os = "macos")]
         {
             let s = normalize_separators(&stripped);
-            if s.starts_with("/tmp/") || s == "/tmp" || s.starts_with("/var/") || s == "/var" || s.starts_with("/etc/") || s == "/etc" {
+            if s.starts_with("/tmp/")
+                || s == "/tmp"
+                || s.starts_with("/var/")
+                || s == "/var"
+                || s.starts_with("/etc/")
+                || s == "/etc"
+            {
                 PathBuf::from(format!("/private{s}"))
             } else {
                 stripped

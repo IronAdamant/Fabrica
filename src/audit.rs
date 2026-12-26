@@ -271,7 +271,10 @@ impl SecOpsAuditor {
                     normalize_separators(&tmp_path)
                 )
             })?;
-        if let Err(e) = file.write_all(content.as_bytes()).and_then(|()| file.flush()) {
+        if let Err(e) = file
+            .write_all(content.as_bytes())
+            .and_then(|()| file.flush())
+        {
             let _ = fs::remove_file(&tmp_path);
             return Err(format!(
                 "failed to write audit output '{}': {e}",

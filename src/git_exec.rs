@@ -148,14 +148,11 @@ impl GitExec {
     /// OS installation locations and must never be executed as `git`.
     pub fn is_untrusted_git_wrapper(path: &str) -> bool {
         let p = Path::new(path);
-        if p.extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| {
-                e.eq_ignore_ascii_case("cmd")
-                    || e.eq_ignore_ascii_case("bat")
-                    || e.eq_ignore_ascii_case("com")
-            })
-        {
+        if p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+            e.eq_ignore_ascii_case("cmd")
+                || e.eq_ignore_ascii_case("bat")
+                || e.eq_ignore_ascii_case("com")
+        }) {
             return true;
         }
         let Ok(canon_active) = fs::canonicalize(p) else {
@@ -172,7 +169,8 @@ impl GitExec {
             let norm_raw: PathBuf = strip_verbatim_prefix(p).components().collect();
             let raw_s = norm_raw.to_string_lossy();
             let canon_s = canon_active.to_string_lossy();
-            if (raw_s == "/opt/homebrew/bin/git" && canon_s.starts_with("/opt/homebrew/Cellar/git/"))
+            if (raw_s == "/opt/homebrew/bin/git"
+                && canon_s.starts_with("/opt/homebrew/Cellar/git/"))
                 || (raw_s == "/usr/local/bin/git" && canon_s.starts_with("/usr/local/Cellar/git/"))
             {
                 if let Ok(meta) = fs::metadata(&canon_active) {
