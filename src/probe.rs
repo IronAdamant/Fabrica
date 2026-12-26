@@ -16,7 +16,9 @@ use std::time::{Duration, Instant};
 use crate::catalog::{ToolCatalog, ToolSpec};
 use crate::ecosystems::{RepoEcosystems, ResolvedRoot};
 use crate::git_exec::GitExec;
-use crate::path_guard::{is_executable_file, untrusted_probe_binary_reason};
+use crate::path_guard::{
+    is_executable_file, is_system_os_sg_path, is_unrelated_sg_probe, untrusted_probe_binary_reason,
+};
 use crate::velum::json::JsonValue;
 use crate::velum::os_tools::ToolLedgerState;
 use crate::velum::root::{normalize_separators, strip_verbatim_prefix};
@@ -333,7 +335,11 @@ struct FoundBinaries {
     path_shadowing: bool,
 }
 
-fn find_all_executables(binaries: &[String], search_dirs: &[PathBuf]) -> FoundBinaries {
+fn find_all_executables(
+    tool_name: &str,
+    binaries: &[String],
+    search_dirs: &[PathBuf],
+) -> FoundBinaries {
     let mut first_active: Option<String> = None;
     let mut first_paths: Vec<String> = Vec::new();
     let mut shadowed_paths: Vec<String> = Vec::new();
@@ -346,6 +352,9 @@ fn find_all_executables(binaries: &[String], search_dirs: &[PathBuf]) -> FoundBi
         let mut seen_canon = BTreeSet::new();
         for dir in search_dirs.iter().filter(|d| d.is_dir()) {
             for cand in executable_candidates(dir, bin) {
+                if is_system_os_sg_path(tool_name, bin, &cand) {
+                    continue;
+                }
                 let Ok(sym) = fs::symlink_metadata(&cand) else {
                     continue;
                 };
@@ -447,7 +456,7 @@ fn probe_single_tool(
         rec.evidence = format!("unsupported on host OS '{}'", probe_env.host_os);
         return rec;
     }
-    let found = find_all_executables(&spec.binaries, search_dirs);
+    let found = find_all_executables(&spec.name, &spec.binaries, search_dirs);
     rec.all_paths = found.all_paths;
     rec.path_shadowing = found.path_shadowing;
     let Some(active) = found.active_path else {
@@ -502,22 +511,30 @@ fn probe_single_tool(
             rec.status = ToolLedgerState::Fail;
             rec.evidence = "version probe timed out within bounded wait_ms".to_string();
         }
-        Ok(out) if out.exit_code == 0 => {
-            rec.status = ToolLedgerState::Pass;
-            rec.version = extract_version_line(&out.stdout, &out.stderr);
-            rec.evidence = if rec.path_shadowing {
-                format!(
-                    "PATH shadowing: {} distinct executables",
-                    rec.all_paths.len()
-                )
-            } else {
-                "verified via bounded version probe".to_string()
-            };
-        }
         Ok(out) => {
-            rec.status = ToolLedgerState::Fail;
-            rec.version = extract_version_line(&out.stdout, &out.stderr);
-            rec.evidence = format!("version probe exited with code {}", out.exit_code);
+            let ver = extract_version_line(&out.stdout, &out.stderr);
+            if is_unrelated_sg_probe(&spec.name, &active, out.exit_code, ver.as_deref()) {
+                rec.active_path = None;
+                rec.all_paths.clear();
+                rec.path_shadowing = false;
+                rec.evidence = "ignored unrelated 'sg' executable (not ast-grep)".to_string();
+                return rec;
+            }
+            rec.version = ver;
+            if out.exit_code == 0 {
+                rec.status = ToolLedgerState::Pass;
+                rec.evidence = if rec.path_shadowing {
+                    format!(
+                        "PATH shadowing: {} distinct executables",
+                        rec.all_paths.len()
+                    )
+                } else {
+                    "verified via bounded version probe".to_string()
+                };
+            } else {
+                rec.status = ToolLedgerState::Fail;
+                rec.evidence = format!("version probe exited with code {}", out.exit_code);
+            }
         }
         Err(err) => {
             rec.status = err.state;

@@ -139,3 +139,12 @@ Chronological, append-only engineering record for **Fabrica** (Idea 2.4, Backend
 
 - Synced `src/velum/git_config.rs` (`d89ff66a293a9e75d1485fb6e32b1f891cdcfdd15b2ac82d3b8eff980af3d832`) verbatim from verified `Velum v0.3.6` (`Velum/src/velum_core/`, full 38-file release stamp `b69971e0c5502ac9048d9025aab92a94e30da5690e5231939d9045734ce78e6d`, `MR2-S-15`: UTF-8 BOM stripping, bare boolean keys, `extensions.worktreeConfig` + `.git/config.worktree` lookup, and pre-canonicalization component-wise symlink/reparse checks), explicitly bumped `LastWriteTime`, updated `src/velum/mod.rs` header, and pinned the `Velum v0.3.6` SHA-256 digest in `tests/velum_copy.rs`.
 - Verified `velum embed-check src/velum` (`OK (release=0.3.6 kind=subset files=21 stamp=f8701c45ce0428659fbf676291149477a16466c2f4e7cb69fb06640161d6f274)`), `fmt --check`, `clippy -D warnings`, `cargo test --locked -j 2 -- --test-threads=4` (**73/73 PASS**), release build & `cargo install --path . --locked --force -j 2` SHA-256 parity (`fabrica.exe` `6376F722...`, `fabrica-mcp.exe` `0FFC55AF...`).
+
+
+---
+
+## 2026-12-26 — `ast-grep` / OS `sg` Collision Guard (`v0.2.12`)
+
+- **`src/path_guard.rs` & `src/probe.rs`:** Added `is_system_os_sg_path` (skips Unix system `/usr/bin/sg`, `/bin/sg`, `/usr/sbin/sg`, `/sbin/sg` during `ast-grep` discovery to prevent false `PASS` and false `PATH` shadowing) and `is_unrelated_sg_probe` (rejects unrelated `util-linux` / `shadow-utils` `sg` version output as `NOT_INSTALLED` while preserving real `ast-grep` / `sg <semver>` aliases).
+- Added regression test `ast_grep_ignores_unrelated_util_linux_sg_and_accepts_real_sg_alias` in `tests/probe_and_shadow.rs`.
+- Verified `<500` executable LOC (`probe.rs` = 498, `path_guard.rs` = 393), `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` all pass cleanly.

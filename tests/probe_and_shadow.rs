@@ -495,3 +495,64 @@ fn f2_version_probe_forwards_custom_toolchain_env_and_scrubs_secrets() {
         "secret env vars must remain scrubbed during version probe"
     );
 }
+
+#[test]
+fn ast_grep_ignores_unrelated_util_linux_sg_and_accepts_real_sg_alias() {
+    let tmp = TempDir::new("ast_grep_sg_collision");
+    let repo = tmp.path.join("repo");
+    let util_dir = tmp.path.join("util_bin");
+    let real_dir = tmp.path.join("real_bin");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&util_dir).unwrap();
+    fs::create_dir_all(&real_dir).unwrap();
+    fs::write(repo.join("Cargo.toml"), "[package]\nname=\"demo\"\n").unwrap();
+
+    // Case 1: Only an unrelated `sg` (e.g. Linux util-linux `sg`) is present -> NOT_INSTALLED.
+    create_fake_executable(&util_dir, "sg", "sg from util-linux 2.41.5");
+    let catalog = ToolCatalog::load().expect("catalog");
+    let resolved = resolve_project_root(Some(&repo), false, false).expect("root");
+    let host_os = if cfg!(windows) { "windows" } else { "linux" };
+    let env_util = ProbeEnv {
+        path_dirs: vec![util_dir],
+        user_local_dirs: Vec::new(),
+        host_os: host_os.to_string(),
+        wait_ms: 5_000,
+        probe_versions: true,
+    };
+    let report_util = ToolchainProber::new(&catalog)
+        .probe(&resolved, false, &env_util)
+        .expect("probe util-linux sg");
+    let entry_util = report_util
+        .tool_ledger
+        .iter()
+        .find(|t| t.tool == "ast-grep")
+        .expect("ast-grep entry");
+    assert_eq!(
+        entry_util.status,
+        ToolLedgerState::NotInstalled,
+        "util-linux sg must NOT report ast-grep as PASS: {entry_util:?}"
+    );
+    assert!(entry_util.active_path.is_none());
+    assert!(entry_util.version.is_none());
+    assert!(!entry_util.path_shadowing);
+
+    // Case 2: A real ast-grep `sg` binary printing `sg 0.25.0` is still accepted as PASS.
+    create_fake_executable(&real_dir, "sg", "sg 0.25.0");
+    let env_real = ProbeEnv {
+        path_dirs: vec![real_dir],
+        user_local_dirs: Vec::new(),
+        host_os: host_os.to_string(),
+        wait_ms: 5_000,
+        probe_versions: true,
+    };
+    let report_real = ToolchainProber::new(&catalog)
+        .probe(&resolved, false, &env_real)
+        .expect("probe real sg");
+    let entry_real = report_real
+        .tool_ledger
+        .iter()
+        .find(|t| t.tool == "ast-grep")
+        .expect("ast-grep entry");
+    assert_eq!(entry_real.status, ToolLedgerState::Pass);
+    assert_eq!(entry_real.version.as_deref(), Some("sg 0.25.0"));
+}

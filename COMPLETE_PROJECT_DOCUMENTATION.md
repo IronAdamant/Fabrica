@@ -2,7 +2,7 @@
 
 > First-line invariant: **Read this file before any code change.** Fabrica is a pure-`std`, zero-external-dependency Rust declarative offline toolchain provisioner (interactive TTY only), non-clobbering greenfield/brownfield baseline manager (`O_CREAT | O_EXCL`), and SecOps/SPDX compliance auditor (Backend `#18`). Every Rust source file MUST stay strictly `<500` executable LOC, define at most one primary domain type, contain zero unresolved TODOs, and enforce `#![forbid(unsafe_code)]`.
 
-Updated: 2026-12-25 (`v0.2.11` — Embedded `Velum v0.3.6` Core Subset Sync).
+Updated: 2026-12-26 (`v0.2.12` — `ast-grep` / OS `sg` collision guard in `src/path_guard.rs` and `src/probe.rs`).
 
 ## Repository Documentation Policy
 

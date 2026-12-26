@@ -376,3 +376,65 @@ fn has_windows_exe_ext(path: &Path) -> bool {
         "exe" | "cmd" | "bat" | "com"
     )
 }
+
+/// Returns `true` when `cand` is a standard Unix OS `sg` (set-group) binary
+/// (`/usr/bin/sg`, `/bin/sg`, `/usr/sbin/sg`, `/sbin/sg`) that must never be
+/// confused with `ast-grep`'s optional `sg` alias.
+pub fn is_system_os_sg_path(tool_name: &str, bin_name: &str, cand: &Path) -> bool {
+    if tool_name != "ast-grep" || !bin_name.eq_ignore_ascii_case("sg") {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        const OS_SG_PATHS: &[&str] = &["/usr/bin/sg", "/bin/sg", "/usr/sbin/sg", "/sbin/sg"];
+        let raw = normalize_separators(cand);
+        if OS_SG_PATHS.contains(&raw.as_str()) {
+            return true;
+        }
+        if let Ok(canon) = fs::canonicalize(cand) {
+            let c = normalize_separators(&canon);
+            if OS_SG_PATHS.contains(&c.as_str()) {
+                return true;
+            }
+        }
+        false
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = cand;
+        false
+    }
+}
+
+/// Returns `true` when an `ast-grep` probe ran a binary named `sg` whose output
+/// identifies an unrelated OS `sg` tool (such as `util-linux` or `shadow-utils`)
+/// rather than `ast-grep`.
+pub fn is_unrelated_sg_probe(
+    tool_name: &str,
+    active_path: &str,
+    exit_code: i32,
+    version_line: Option<&str>,
+) -> bool {
+    if tool_name != "ast-grep" {
+        return false;
+    }
+    let is_sg_stem = Path::new(active_path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| s.eq_ignore_ascii_case("sg"));
+    if !is_sg_stem {
+        return false;
+    }
+    let line_lc = version_line.unwrap_or("").trim().to_ascii_lowercase();
+    if line_lc.contains("util-linux") || line_lc.contains("shadow") {
+        return true;
+    }
+    if exit_code != 0 {
+        return !line_lc.contains("ast-grep");
+    }
+    let looks_like_ast_grep = line_lc.contains("ast-grep")
+        || line_lc
+            .strip_prefix("sg ")
+            .is_some_and(|rest| rest.trim_start().starts_with(|c: char| c.is_ascii_digit()));
+    !looks_like_ast_grep
+}
