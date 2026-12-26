@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use crate::catalog::{ToolCatalog, ToolSpec};
 use crate::ecosystems::{RepoEcosystems, ResolvedRoot};
 use crate::git_exec::GitExec;
+use crate::path_guard::{is_executable_file, untrusted_probe_binary_reason};
 use crate::velum::json::JsonValue;
 use crate::velum::os_tools::ToolLedgerState;
 use crate::velum::root::{normalize_separators, strip_verbatim_prefix};
@@ -253,6 +254,7 @@ impl<'a> ToolchainProber<'a> {
                 spec,
                 &search_dirs,
                 probe_env,
+                &resolved.root,
                 deadline,
                 &env_refs,
             ));
@@ -417,32 +419,11 @@ fn canonical_dedup_key(path: &Path) -> String {
     }
 }
 
-fn is_executable_file(path: &Path) -> bool {
-    let Ok(meta) = fs::metadata(path) else {
-        return false;
-    };
-    if !meta.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        (meta.permissions().mode() & 0o111) != 0
-    }
-    #[cfg(windows)]
-    {
-        has_windows_exe_ext(path)
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        true
-    }
-}
-
 fn probe_single_tool(
     spec: &ToolSpec,
     search_dirs: &[PathBuf],
     probe_env: &ProbeEnv,
+    project_root: &Path,
     deadline: Instant,
     env_allowlist: &[(&str, &str)],
 ) -> ProbedTool {
@@ -495,6 +476,11 @@ fn probe_single_tool(
     }
 
     let timeout = remaining.min(Duration::from_millis(PER_PROBE_CAP_MS));
+    if let Some(reason) = untrusted_probe_binary_reason(&spec.name, &active, project_root) {
+        rec.status = ToolLedgerState::Fail;
+        rec.evidence = reason;
+        return rec;
+    }
     let base_args: Vec<&str> = spec.version_args.iter().map(String::as_str).collect();
     let probe_res = match GitExec::run_version_probe(
         &spec.name,

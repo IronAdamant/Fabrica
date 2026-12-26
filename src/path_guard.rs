@@ -165,7 +165,20 @@ fn extract_contained_rel_segments(
         ));
     }
     let raw_target = if out_path.is_absolute() {
-        strip_verbatim_prefix(out_path)
+        let stripped = strip_verbatim_prefix(out_path);
+        #[cfg(target_os = "macos")]
+        {
+            let s = normalize_separators(&stripped);
+            if s.starts_with("/tmp/") || s == "/tmp" || s.starts_with("/var/") || s == "/var" || s.starts_with("/etc/") || s == "/etc" {
+                PathBuf::from(format!("/private{s}"))
+            } else {
+                stripped
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            stripped
+        }
     } else {
         canon_root.join(out_path)
     };
@@ -232,6 +245,12 @@ fn ensure_contained_target(canon_root: &Path, segments: &[String]) -> Result<Pat
                         normalize_separators(&cur)
                     ));
                 }
+                if is_last && !meta.file_type().is_file() {
+                    return Err(format!(
+                        "refusing non-regular audit output target '{}'",
+                        normalize_separators(&cur)
+                    ));
+                }
                 if !is_last && !meta.is_dir() {
                     return Err(format!(
                         "audit output parent '{}' is not a directory",
@@ -271,4 +290,83 @@ fn ensure_contained_target(canon_root: &Path, segments: &[String]) -> Result<Pat
         }
     }
     Ok(cur)
+}
+
+/// Refuses executing untrusted binaries inside `project_root`, shared temporary
+/// directories (`/tmp`, `/var/tmp`), or world-writable parent directories during
+/// non-git version probing.
+pub fn untrusted_probe_binary_reason(
+    tool_name: &str,
+    active: &str,
+    project_root: &Path,
+) -> Option<String> {
+    if tool_name == "git" {
+        return None;
+    }
+    let canon_bin = fs::canonicalize(Path::new(active)).ok()?;
+    if let Ok(canon_root) = fs::canonicalize(project_root) {
+        if canon_bin.starts_with(&canon_root) {
+            return Some(format!(
+                "refusing repo-local untrusted binary '{active}' inside target project_root"
+            ));
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let bin_s = canon_bin.to_string_lossy();
+        if bin_s.starts_with("/tmp/")
+            || bin_s.starts_with("/private/tmp/")
+            || bin_s.starts_with("/var/tmp/")
+            || bin_s.starts_with("/private/var/tmp/")
+        {
+            return Some(format!(
+                "refusing untrusted binary '{active}' inside shared temporary directory"
+            ));
+        }
+        if let Some(parent) = canon_bin.parent() {
+            if let Ok(meta) = fs::metadata(parent) {
+                if (meta.mode() & 0o002) != 0 {
+                    return Some(format!(
+                        "refusing untrusted binary '{active}' inside world-writable directory"
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Returns `true` when `path` points to an existing regular executable file.
+pub fn is_executable_file(path: &Path) -> bool {
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        (meta.permissions().mode() & 0o111) != 0
+    }
+    #[cfg(windows)]
+    {
+        has_windows_exe_ext(path)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        true
+    }
+}
+
+#[cfg(windows)]
+fn has_windows_exe_ext(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "exe" | "cmd" | "bat" | "com"
+    )
 }

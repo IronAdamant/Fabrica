@@ -129,7 +129,7 @@ impl GitExec {
         base_env: &[(&'a str, &'a str)],
     ) -> Result<GitVersionProbeSpec<'a>, &'static str> {
         if Self::is_untrusted_git_wrapper(active) {
-            return Err("refusing untrusted git .cmd/.bat wrapper on PATH");
+            return Err("refusing untrusted git binary outside trusted OS locations");
         }
         let mut args = Vec::with_capacity(base_args.len() + 2);
         args.extend(["-c", "core.fsmonitor=false"]);
@@ -144,21 +144,45 @@ impl GitExec {
         Ok((args, env_vec))
     }
 
-    /// Returns `true` when `path` is a Windows batch wrapper (`.cmd`/`.bat`) that
-    /// must never be executed as `git`.
+    /// Returns `true` when `path` is an untrusted `git` wrapper or outside trusted
+    /// OS installation locations and must never be executed as `git`.
     pub fn is_untrusted_git_wrapper(path: &str) -> bool {
-        #[cfg(windows)]
+        let p = Path::new(path);
+        if p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| {
+                e.eq_ignore_ascii_case("cmd")
+                    || e.eq_ignore_ascii_case("bat")
+                    || e.eq_ignore_ascii_case("com")
+            })
         {
-            Path::new(path)
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"))
+            return true;
         }
-        #[cfg(not(windows))]
+        let Ok(canon_active) = fs::canonicalize(p) else {
+            return true;
+        };
+        if let Some(canon_sys) = Self::system_git().and_then(|g| fs::canonicalize(g).ok()) {
+            if canon_active == canon_sys {
+                return false;
+            }
+        }
+        #[cfg(target_os = "macos")]
         {
-            let _ = path;
-            false
+            use std::os::unix::fs::MetadataExt;
+            let norm_raw: PathBuf = strip_verbatim_prefix(p).components().collect();
+            let raw_s = norm_raw.to_string_lossy();
+            let canon_s = canon_active.to_string_lossy();
+            if (raw_s == "/opt/homebrew/bin/git" && canon_s.starts_with("/opt/homebrew/Cellar/git/"))
+                || (raw_s == "/usr/local/bin/git" && canon_s.starts_with("/usr/local/Cellar/git/"))
+            {
+                if let Ok(meta) = fs::metadata(&canon_active) {
+                    if meta.is_file() && (meta.mode() & 0o022) == 0 && (meta.mode() & 0o111) != 0 {
+                        return false;
+                    }
+                }
+            }
         }
+        true
     }
 
     /// Platform null device used to neutralize `GIT_CONFIG_GLOBAL`.

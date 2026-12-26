@@ -187,7 +187,21 @@ fn run_ready<W1: Write, W2: Write>(flags: &ParsedFlags, out: &mut W1, err: &mut 
             u8::from(report.envelope.health.is_error())
         }
         Err(e) => {
-            let _ = writeln!(err, "refused: {e}");
+            if flags.json {
+                let mut env = crate::velum::health::ReadyEnvelope::new(
+                    "fabrica",
+                    env!("CARGO_PKG_VERSION"),
+                    crate::velum::health::HealthState::Error,
+                    e.clone(),
+                )
+                .with_state("error")
+                .to_json();
+                env.set_key("schema_version", JsonValue::Int(1));
+                env.set_key("error", JsonValue::Str(e));
+                let _ = writeln!(out, "{}", env.to_json_string());
+            } else {
+                let _ = writeln!(err, "refused: {e}");
+            }
             1
         }
     }

@@ -357,7 +357,8 @@ fn walk_files_fallback(root: &Path) -> (Vec<String>, Vec<String>, Vec<String>) {
                 if !matches!(
                     name.as_str(),
                     ".git" | "target" | "node_modules" | ".fabrica" | "vendor"
-                ) {
+                ) && !path.join(".git").exists()
+                {
                     stack.push((path, depth + 1));
                 }
             } else if meta.is_file() {

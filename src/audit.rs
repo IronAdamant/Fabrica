@@ -6,7 +6,7 @@
 //! 1-to-1 row parity, proper RFC 4180 escaping, mandatory offline/no-telemetry
 //! flag verification, and out-of-process copyleft CLI non-propagation posture.
 
-use std::fs::File;
+use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -241,19 +241,51 @@ impl SecOpsAuditor {
         content: &str,
     ) -> Result<PathBuf, String> {
         let target = ensure_contained_output_path(project_root, out_path)?;
-        let mut file = File::create(&target).map_err(|e| {
+        if let Ok(meta) = fs::symlink_metadata(&target) {
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                return Err(format!(
+                    "refusing non-regular or symlink audit output target '{}'",
+                    normalize_separators(&target)
+                ));
+            }
+        }
+        let parent = target.parent().ok_or_else(|| {
             format!(
-                "failed to open audit output '{}': {e}",
+                "audit output path '{}' has no parent directory",
                 normalize_separators(&target)
             )
         })?;
-        file.write_all(content.as_bytes()).map_err(|e| {
-            format!(
+        let tmp_name = format!(
+            ".fabrica-audit-{}-{}.tmp",
+            std::process::id(),
+            crate::velum::crypto::id_hex(6)
+        );
+        let tmp_path = parent.join(tmp_name);
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)
+            .map_err(|e| {
+                format!(
+                    "failed to open audit temp output '{}': {e}",
+                    normalize_separators(&tmp_path)
+                )
+            })?;
+        if let Err(e) = file.write_all(content.as_bytes()).and_then(|()| file.flush()) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(format!(
                 "failed to write audit output '{}': {e}",
                 normalize_separators(&target)
-            )
-        })?;
-        let _ = file.flush();
+            ));
+        }
+        drop(file);
+        if let Err(e) = fs::rename(&tmp_path, &target) {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(format!(
+                "failed to finalize audit output '{}': {e}",
+                normalize_separators(&target)
+            ));
+        }
         Ok(target)
     }
 }

@@ -180,6 +180,12 @@ fn validate_rel_target(canon_root: &Path, rel_path: &str) -> Result<PathBuf, Str
                     normalize_separators(&cur)
                 ));
             }
+            if is_last && !meta.file_type().is_file() {
+                return Err(format!(
+                    "refusing non-regular baseline target '{}'",
+                    normalize_separators(&cur)
+                ));
+            }
         }
     }
     Ok(cur)
@@ -268,6 +274,9 @@ fn process_template(
         Ok(meta) => {
             if meta.file_type().is_symlink() {
                 return Err(format!("refusing symlink target '{}'", tmpl.rel_path));
+            }
+            if !meta.file_type().is_file() {
+                return Err(format!("refusing non-regular target '{}'", tmpl.rel_path));
             }
             let digest = read_sha256_stamp(&target)?;
             let reason = match mode {

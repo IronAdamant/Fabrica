@@ -143,8 +143,20 @@ pub fn detect_agent_session(env_vars: &[(String, String)]) -> Option<String> {
         let matched = matches!(
             key_up.as_str(),
             "CLAUDECODE"
+                | "CLAUDE_SUBAGENT"
+                | "CLAUDE_AGENT_ID"
+                | "CLAUDE_CODE_SUBAGENT"
+                | "AGY_SUBAGENT_ID"
+                | "CODEX_SANDBOX"
+                | "GEMINI_CLI_SUBAGENT"
+                | "IS_SUBAGENT"
+                | "SUBAGENT_SESSION"
+                | "SUBAGENT_ID"
+                | "AGENT_ROLE"
+                | "AGENT_TIER"
                 | "MEM_HARNESS"
                 | "MEM_HARNESS_SUBAGENT"
+                | "MEM_HARNESS_AGENT_ID"
                 | "HARNESS_SUBAGENT"
                 | "LEGATUS_SUBAGENT"
                 | "LEGATUS_RUN_ID"
@@ -152,7 +164,8 @@ pub fn detect_agent_session(env_vars: &[(String, String)]) -> Option<String> {
                 | "LEGATUS_ROLE"
                 | "SWARM_WORKER"
         ) || key_up.starts_with("CLAUDE_CODE_")
-            || key_up.starts_with("ANTIGRAVITY_");
+            || key_up.starts_with("ANTIGRAVITY_")
+            || key_up.starts_with("AGY_");
         if matched {
             return Some(format!("{k}={val_trim}"));
         }
