@@ -1,6 +1,14 @@
 # Changelog
 
-All notable changes to **Fabrica** (Declarative Offline Toolchain Provisioner, Non-Clobbering Baseline Manager & SecOps/SPDX Compliance Auditor — Backend `#18`) are documented in this file.
+All notable changes to **Fabrica** (Declarative Offline Toolchain Provisioner, Local Cross-OS CI Checker, Non-Clobbering Baseline Manager & SecOps/SPDX Compliance Auditor — Backend `#18`) are documented in this file.
+
+## [Unreleased]
+
+### Added
+- **Local Cross-OS CI Checker (`fabrica preflight` & read-only MCP `fabrica_preflight`):** Added `src/preflight_exec.rs`, `src/preflight_opts.rs`, `src/preflight_plan.rs`, `src/preflight_report.rs`, and `src/preflight.rs` (all `<500` exec LOC, `#![forbid(unsafe_code)]`, zero external deps) checking `cargo fmt --check`, 3-OS cross-target `cargo clippy --locked --all-targets --target <triple> -- -D warnings`, auto-detected Velum conformance (`embed`), `--clean-home` isolated host `cargo test --locked`, and optional Windows `--wsl` Linux testing with zero silent installs (`RUSTUP_AUTO_INSTALL=0`) and first-class `rustup` + Arch Linux system `rustc` support.
+
+### Fixed
+- **`ast-grep` / OS `sg` Collision Guard (`src/path_guard.rs`, `src/probe.rs`):** Skips Unix system `/usr/bin/sg`, `/bin/sg`, `/usr/sbin/sg`, `/sbin/sg` and unrelated `util-linux` / `shadow-utils` `sg` binaries during `ast-grep` probing while continuing to accept genuine `ast-grep` / `sg <semver>` binaries.
 
 ## [0.1.0] - 2026-12-26
 

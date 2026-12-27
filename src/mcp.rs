@@ -12,6 +12,9 @@ use std::path::PathBuf;
 use crate::audit::SecOpsAuditor;
 use crate::catalog::ToolCatalog;
 use crate::ecosystems::resolve_project_root;
+use crate::preflight::PreflightRunner;
+use crate::preflight_opts::PreflightOptions;
+use crate::preflight_plan::PreflightPlan;
 use crate::probe::{ProbeEnv, ToolchainProber, DEFAULT_WAIT_MS};
 use crate::ready::ReadyProbe;
 use crate::velum::compact::{
@@ -181,7 +184,7 @@ impl McpHandler for FabricaMcpHandler {
         McpServerInfo {
             name: "fabrica-mcp".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
-            instructions: "Strictly read-only offline toolchain prober and SecOps/SPDX compliance auditor. Provisioning and baseline file creation are CLI-only.".to_string(),
+            instructions: "Strictly read-only offline toolchain prober, SecOps/SPDX compliance auditor, and local static preflight checker. Provisioning, baseline creation, and test/WSL execution are CLI-only.".to_string(),
         }
     }
 
@@ -208,10 +211,20 @@ impl McpHandler for FabricaMcpHandler {
                 input_schema: common_schema(true),
                 annotations: readonly_annotations("Fabrica Audit"),
             },
+            ToolSpec {
+                name: "fabrica_preflight".to_string(),
+                description: "Run strictly read-only local static preflight checks (fmt --check, 3-OS cross-target clippy -D warnings, and auto-detected Velum embed verification) within bounded wait_ms."
+                    .to_string(),
+                input_schema: PreflightOptions::mcp_schema(),
+                annotations: readonly_annotations("Fabrica Preflight"),
+            },
         ]
     }
 
     fn call_tool(&self, name: &str, args: &JsonValue) -> ToolResult {
+        if name == "fabrica_preflight" {
+            return call_preflight_tool(args);
+        }
         let allow_wait = match name {
             "fabrica_ready" => false,
             "fabrica_probe" | "fabrica_audit" => true,
@@ -293,4 +306,22 @@ impl McpHandler for FabricaMcpHandler {
             _ => unreachable!(),
         }
     }
+}
+
+fn call_preflight_tool(args: &JsonValue) -> ToolResult {
+    let opts = match PreflightOptions::parse_mcp(args) {
+        Ok(o) => o,
+        Err(e) => return ToolResult::err(classify_root_err(&e), e),
+    };
+    let plan = match PreflightPlan::build(&opts) {
+        Ok(p) => p,
+        Err(e) => return ToolResult::err(classify_root_err(&e), e),
+    };
+    let report = PreflightRunner::run(&plan);
+    let serialized = report.to_shaped_json(
+        DEFAULT_MAX_BYTES,
+        opts.verbose,
+        "Pass verbose: true for full output.",
+    );
+    ToolResult::ok(serialized)
 }

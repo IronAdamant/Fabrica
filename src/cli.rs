@@ -14,6 +14,9 @@ use crate::audit::SecOpsAuditor;
 use crate::baseline::{BaselineManager, BaselineMode};
 use crate::catalog::ToolCatalog;
 use crate::ecosystems::{resolve_project_root, ResolvedRoot};
+use crate::preflight::{PreflightRunner, CLI_PREFLIGHT_MAX_BYTES};
+use crate::preflight_opts::PreflightOptions;
+use crate::preflight_plan::PreflightPlan;
 use crate::probe::{ledger_state_upper, ProbeEnv, ToolchainProber, DEFAULT_WAIT_MS};
 use crate::provision::{InteractiveProvisioner, ProvisionEnv, ProvisionRequest};
 use crate::ready::ReadyProbe;
@@ -81,6 +84,9 @@ impl CliRunner {
         }
 
         let sub = args[0].as_str();
+        if sub == "preflight" {
+            return run_preflight(&args[1..], out, err);
+        }
         let flags = match parse_flags(sub, &args[1..]) {
             Ok(f) => f,
             Err(e) => {
@@ -354,6 +360,39 @@ fn run_baseline<W1: Write, W2: Write>(flags: &ParsedFlags, out: &mut W1, err: &m
     0
 }
 
+fn run_preflight<W1: Write, W2: Write>(args: &[String], out: &mut W1, err: &mut W2) -> u8 {
+    let opts = match PreflightOptions::parse_cli(args) {
+        Ok(o) => o,
+        Err(e) => {
+            let _ = writeln!(err, "error: {e}");
+            return 2;
+        }
+    };
+    if opts.help {
+        let _ = write!(out, "{}", PREFLIGHT_HELP_TEXT);
+        return 0;
+    }
+    let plan = match PreflightPlan::build(&opts) {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = writeln!(err, "refused: {e}");
+            return 1;
+        }
+    };
+    let report = PreflightRunner::run(&plan);
+    if opts.json {
+        let serialized = report.to_shaped_json(
+            CLI_PREFLIGHT_MAX_BYTES,
+            opts.verbose,
+            "Pass --verbose for full output.",
+        );
+        let _ = writeln!(out, "{serialized}");
+    } else {
+        let _ = write!(out, "{}", report.format_table(opts.verbose));
+    }
+    report.exit_code()
+}
+
 fn run_provision<W1: Write, W2: Write>(flags: &ParsedFlags, out: &mut W1, err: &mut W2) -> u8 {
     let catalog = match ToolCatalog::load() {
         Ok(c) => c,
@@ -402,6 +441,7 @@ SUBCOMMANDS:
   audit      Generate 1-to-1 SecOps + SPDX Markdown report and RFC 4180 CSV sidecar
   baseline   Check (--check) or atomically create missing (--apply-missing) greenfield configs
   provision  Interactive-TTY human-only native package provisioner (refuses agent sessions)
+  preflight  Read-only local cross-OS CI checker (fmt, 3-OS clippy, embed, clean-home test, wsl)
 
 COMMON OPTIONS:
   --project-root <PATH>  Target repository root (refuses $HOME/roots unless --allow-home-root)
@@ -411,4 +451,30 @@ COMMON OPTIONS:
   --verbose              Disable compact output truncation
   -h, --help             Show this help message
   -V, --version          Print version
+";
+
+const PREFLIGHT_HELP_TEXT: &str = "\
+fabrica preflight - Local cross-OS CI checker (Windows / macOS / Linux)
+
+USAGE:
+  fabrica preflight [OPTIONS]
+
+OPTIONS:
+  --project-root <PATH>   Single target repository root (default: cwd)
+  --workspace-dir <PATH>  Parent directory of child Rust git repositories
+  --repos <LIST>          Comma-separated repo filter (requires --workspace-dir)
+  --checks <LIST>         fmt,clippy,embed,test,wsl (default: fmt,clippy,embed,test)
+  --targets <LIST>        windows,macos,linux or rustc triples (default: all 3 OSes)
+  --clean-home            Isolate HOME/USERPROFILE/XDG dirs during cargo test (default)
+  --no-clean-home         Run cargo test with host HOME/USERPROFILE
+  --wsl                   Also run Linux cargo test inside WSL2 (Windows host only)
+  --wsl-distro <NAME>     Named WSL2 distro for --wsl
+  --strict-targets        Exit 1 if any check reports NOT_INSTALLED
+  --no-fail-fast          Pass --no-fail-fast to cargo test
+  --jobs <N>              Max concurrent repos (1..=4, default: 1)
+  --wait-ms <MS>          Overall bounded wall-clock budget in ms (default: 300000)
+  --allow-home-root       Explicit override permitting $HOME or filesystem root
+  --json                  Emit structured RFC 8259 JSON (compact <=4 KiB by default)
+  --verbose               Disable compact output truncation
+  -h, --help              Show this help message
 ";

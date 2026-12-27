@@ -12,6 +12,7 @@ Chronological, append-only engineering record for **Fabrica** (Idea 2.4, Backend
 | **Phase 1** | **Complete** | Scaffold pure-`std` Cargo crate, embed `Velum v0.3.0` 19-file subset, build embedded declarative `catalog` (`catalog.toml` + `catalog.rs`), `ecosystems`, and read-only `probe` (manifest detector, `PATH` + user-local bin prober, shadow detector, bounded `wait_ms`, 5-state `tool_ledger`). | `zero_deps`, `velum_copy`, `velum embed-check`, `probe_and_shadow` tests green. |
 | **Phase 2** | **Complete** | Implement `baseline_templates` and `baseline` using OS-atomic `create_new(true)` (`O_CREAT\|O_EXCL`), `.clang-format` C/C++/HLSL/GLSL fence, starter `tools/ast-grep/` packs, and `!ENABLE_SANITIZERS`/Miri allocator guards. | `baseline_non_clobber` tests green (brownfield SHA-256 unchanged, multi-thread race safe, WGSL/WESL/Godot fenced). |
 | **Phase 3** | **Complete** | Implement `audit` (1-to-1 SecOps/SPDX MD + RFC 4180 CSV), TTY-only `provision`, `ready`, `cli`, strictly read-only `mcp` (`fabrica-mcp`), `funcs-*.md` wiki pages, and release build + local install. | `cargo fmt --check`, `cargo clippy --locked --all-targets -j 2 -- -D warnings`, `cargo test --locked -j 2`, `velum embed-check src/velum`, `cargo build --release --locked -j 2`, `cargo install --path . --locked --force -j 2`. |
+| **Phase 4** | **Phase 1A Complete** | Add read-only local cross-OS CI checker (`fabrica preflight` CLI + read-only `fabrica_preflight` MCP): `fmt`, 3-OS cross-target `clippy -D warnings`, auto-detected `embed`, `--clean-home` host `test`, and optional Windows `--wsl`. | `cargo fmt --check`, 3-OS cross-target `cargo clippy`, `cargo test --locked`, `velum embed-check src/velum`, `cargo build --release --locked`, and live dogfooding across local repos. |
 
 ---
 
@@ -148,3 +149,16 @@ Chronological, append-only engineering record for **Fabrica** (Idea 2.4, Backend
 - **`src/path_guard.rs` & `src/probe.rs`:** Added `is_system_os_sg_path` (skips Unix system `/usr/bin/sg`, `/bin/sg`, `/usr/sbin/sg`, `/sbin/sg` during `ast-grep` discovery to prevent false `PASS` and false `PATH` shadowing) and `is_unrelated_sg_probe` (rejects unrelated `util-linux` / `shadow-utils` `sg` version output as `NOT_INSTALLED` while preserving real `ast-grep` / `sg <semver>` aliases).
 - Added regression test `ast_grep_ignores_unrelated_util_linux_sg_and_accepts_real_sg_alias` in `tests/probe_and_shadow.rs`.
 - Verified `<500` executable LOC (`probe.rs` = 498, `path_guard.rs` = 393), `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo test --locked` all pass cleanly.
+
+---
+
+## 2026-12-27 — Local Cross-OS CI Checker: `fabrica preflight` Phase 1A (`v0.3.0`)
+
+- Implemented read-only local cross-OS CI preflight across 5 single-responsibility pure-`std` modules (all strictly `<500` executable LOC, `#![forbid(unsafe_code)]`, zero external deps, zero silent installs):
+  - `src/preflight_exec.rs` (`PreflightExec`, `454` exec LOC): bounded-deadline `cwd` subprocess runner (`env_clear`, `CARGO_INCREMENTAL=0`, `RUSTUP_AUTO_INSTALL=0`), RAII `CleanHomeGuard` (isolating `HOME`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA`/`XDG_*` while preserving `CARGO_HOME`/`RUSTUP_HOME`), process-tree termination, and trusted `System32\wsl.exe` / UTF-16LE helpers.
+  - `src/preflight_opts.rs` (`PreflightOptions`, `400` exec LOC): CLI flag parser and strictly read-only MCP schema + validator (`additionalProperties: false`, static `fmt`/`clippy`/`embed` checks only, `wait_ms` capped at `120s`).
+  - `src/preflight_plan.rs` (`PreflightPlan`, `474` exec LOC): single-repo and `--workspace-dir` discovery (`$HOME`/root refusal, `PathGuard` containment, explicit `--repos` typo errors), `rust-toolchain.toml` + `rustup`/system-`rustc` probing (Arch Linux `pacman -S rust` fallback, zero silent downloads), 3-OS target matrix resolution, and auto-detected Velum `EmbedMode`.
+  - `src/preflight_report.rs` (`PreflightReport`, `283` exec LOC): 5-state `ToolLedgerState` summary aggregation, `failures[]`-first compact JSON shaping (`<= 4 KiB` CLI / `<= 2 KiB` MCP), table formatting, and clippy/rustfmt/WSL classifiers.
+  - `src/preflight.rs` (`PreflightRunner`, `481` exec LOC): bounded sequential/parallel execution for `fmt`, 3-OS cross-target `clippy -D warnings`, auto-detected `embed`, `--clean-home` host `test`, and optional Windows `--wsl`.
+- Wired `fabrica preflight` in `src/cli.rs` (`441` exec LOC) and strictly read-only `fabrica_preflight` in `src/mcp.rs` (`302` exec LOC).
+- Added `tests/preflight.rs` (10 integration & unit tests) and updated `tests/conventions_and_mcp.rs` (`fabrica-mcp` now exposes 4 strictly read-only tools); authored `wiki-local/funcs-preflight.md` and `wiki-local/versions/v0.3.0.md`; refreshed `COMPLETE_PROJECT_DOCUMENTATION.md`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, and `wiki-local/`.

@@ -163,7 +163,7 @@ fn compact_default_stays_within_budget_and_mcp_is_strictly_readonly() {
 
     let handler = FabricaMcpHandler::new();
 
-    // 1. tools/list exposes ONLY the 3 read-only tools — never provision or baseline.
+    // 1. tools/list exposes ONLY the 4 read-only tools — never provision or baseline.
     let list_resp = handle_jsonrpc_line(
         &handler,
         Access::ReadOnly,
@@ -182,7 +182,12 @@ fn compact_default_stays_within_budget_and_mcp_is_strictly_readonly() {
         .collect();
     assert_eq!(
         names,
-        vec!["fabrica_ready", "fabrica_probe", "fabrica_audit"]
+        vec![
+            "fabrica_ready",
+            "fabrica_probe",
+            "fabrica_audit",
+            "fabrica_preflight"
+        ]
     );
 
     // 2. Calling forbidden mutating tools over MCP fails closed.
@@ -315,7 +320,12 @@ fn compact_default_stays_within_budget_and_mcp_is_strictly_readonly() {
         .collect();
     assert_eq!(
         live_names,
-        vec!["fabrica_ready", "fabrica_probe", "fabrica_audit"]
+        vec![
+            "fabrica_ready",
+            "fabrica_probe",
+            "fabrica_audit",
+            "fabrica_preflight"
+        ]
     );
 
     // 6. F2 UX: `fabrica-mcp --help` and `--version` exit 0 immediately without blocking on stdin.

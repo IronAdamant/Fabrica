@@ -1,6 +1,6 @@
 # Fabrica — Agent Contract (`AGENTS.md`)
 
-**Fabrica (`v0.1.0`)** is a standalone, pure-`std`, zero-external-dependency Rust declarative offline toolchain prober, atomic non-clobbering baseline manager (`O_CREAT | O_EXCL` / hard-link), SecOps/SPDX compliance auditor, and interactive-TTY human-only provisioner (**Mem-Harness Backend `#18`**). It ships two binaries: `fabrica` (CLI) and `fabrica-mcp` (strictly read-only stdio JSON-RPC 2.0 MCP server).
+**Fabrica (`v0.1.0`)** is a standalone, pure-`std`, zero-external-dependency Rust declarative offline toolchain prober, local cross-OS CI preflight checker (`fabrica preflight`), atomic non-clobbering baseline manager (`O_CREAT | O_EXCL` / hard-link), SecOps/SPDX compliance auditor, and interactive-TTY human-only provisioner (**Mem-Harness Backend `#18`**). It ships two binaries: `fabrica` (CLI) and `fabrica-mcp` (strictly read-only stdio JSON-RPC 2.0 MCP server).
 
 Read [README.md](README.md) for the plain-English overview, [COMPLETE_PROJECT_DOCUMENTATION.md](COMPLETE_PROJECT_DOCUMENTATION.md) before any code change, and [wiki-local/spec-project.md](wiki-local/spec-project.md) for the full specification.
 
@@ -17,7 +17,8 @@ Read [README.md](README.md) for the plain-English overview, [COMPLETE_PROJECT_DO
 7. **Atomic non-clobbering baselines (`src/baseline.rs`):** Writes full content to a unique sibling temp file and publishes atomically via `fs::hard_link` (preventing concurrent 0-byte torn reads and refusing symlinks/existing files). Existing brownfield configs are never modified.
 8. **Human-only interactive TTY `provision` (`src/provision.rs`):** Hard-refuses non-TTY invocations, dirty tracked git worktrees (pre- and post-run), and any AI-agent/sub-agent session environment (`CLAUDECODE`, `CLAUDE_CODE_*`, `ANTIGRAVITY_*`, `AGY_*`, `MEM_HARNESS` != `0`/`false`, `MEM_HARNESS_SUBAGENT`, `HARNESS_SUBAGENT`, `LEGATUS_*`, `SWARM_WORKER`, `IS_SUBAGENT`, `SUBAGENT_*`, `AGENT_ROLE`, `AGENT_TIER`, `CODEX_SANDBOX`, `GEMINI_CLI_SUBAGENT`). Sets `npm_config_ignore_scripts=true` and `HOMEBREW_NO_AUTO_UPDATE=1`.
 9. **Safe audit exports (`src/audit.rs`, `src/path_guard.rs`):** `--out-md` and `--out-csv` must stay strictly inside `project_root` (refusing `.git`/`.sigillum`, NTFS aliases, Windows DOS devices, device prefixes, ADS, and symlinks), maintain 1-to-1 row parity, escape Markdown/HTML/backticks, and OWASP-neutralize CSV formula cells (`=`, `+`, `-`, `@`, `\t`, `\r`).
-10. **Four Shared Standalone Conventions:** Per-call `project_root` + `$HOME`/root refusal, compact default `<= 2 KiB` (`--verbose` for full), distinct 5-state `HealthState` vs. `ToolLedgerState`, and bounded `wait_ms` (default `5000 ms`, `1500 ms` per-probe cap).
+10. **Four Shared Standalone Conventions:** Per-call `project_root` + `$HOME`/root refusal, compact default `<= 2 KiB` (`<= 4 KiB` for CLI `preflight`; `--verbose` for full), distinct 5-state `HealthState` vs. `ToolLedgerState`, and bounded `wait_ms` (default `5000 ms` on `probe`/`audit`, `300000 ms` on CLI `preflight`, `60000 ms` / max `120000 ms` on MCP `fabrica_preflight`).
+11. **Zero-network local cross-OS CI preflight (`src/preflight*.rs`):** `fabrica preflight` sets `CARGO_INCREMENTAL=0`, `CARGO_TERM_COLOR=never`, and `RUSTUP_AUTO_INSTALL=0`, inspects `rustup toolchain list` before invoking `cargo`/`rustc` so uninstalled `rust-toolchain.toml` channels report honest `NOT_INSTALLED` without silent downloads, supports both `rustup` and Arch Linux `pacman -S rust`, isolates `--clean-home` tests in an ephemeral RAII home directory preserving `CARGO_HOME`/`RUSTUP_HOME`, and supports optional Windows `--wsl` testing via trusted `System32\wsl.exe` with isolated Linux `CARGO_TARGET_DIR`.
 
 ---
 
@@ -29,9 +30,10 @@ fabrica probe [--project-root PATH] [--allow-home-root] [--wait-ms MS] [--verbos
 fabrica audit [--out-md PATH] [--out-csv PATH] [--project-root PATH] [--allow-home-root] [--wait-ms MS] [--verbose] [--json]
 fabrica baseline (--check | --apply-missing) [--project-root PATH] [--allow-home-root] [--verbose] [--json]
 fabrica provision [--category NAME]... [--dry-run] [--project-root PATH] [--allow-home-root]
+fabrica preflight [--project-root PATH | --workspace-dir PATH] [--repos LIST] [--checks fmt,clippy,embed,test,wsl] [--targets windows,macos,linux] [--clean-home | --no-clean-home] [--wsl] [--wsl-distro NAME] [--strict-targets] [--no-fail-fast] [--jobs 1..4] [--wait-ms MS] [--allow-home-root] [--verbose] [--json]
 ```
 
-**Exit codes:** `0` = probe/audit/baseline/provision/ready/help succeeded; `1` = agent-session or non-TTY refusal, dirty worktree on `provision`, path-escape/symlink/`$HOME` refusal, or probe/write failure; `2` = CLI usage, UTF-8/TOML/JSON, or I/O error.
+**Exit codes:** `0` = check/probe/audit/baseline/provision/ready/help succeeded (and zero `FAIL`s on `preflight`, plus zero `NOT_INSTALLED` when `--strict-targets` is set); `1` = `preflight` gate failure, agent-session or non-TTY refusal, dirty worktree on `provision`, path-escape/symlink/`$HOME` refusal, or probe/write failure; `2` = CLI usage, UTF-8/TOML/JSON, or I/O error.
 
 ---
 
@@ -44,6 +46,7 @@ Strictly `Access::ReadOnly` newline-delimited JSON-RPC 2.0 over stdio (`velum::m
 | `fabrica_ready` | Yes | Reports 5-state `HealthState`, detected ecosystems, and skipped-file accounting. |
 | `fabrica_probe` | Yes | Detects repo ecosystems, probes `PATH` + user-local bin dirs, detects `PATH` shadowing, and returns 5-state `tool_ledger`. |
 | `fabrica_audit` | Yes | Computes live 1-to-1 SecOps + SPDX compliance inventory (includes full Markdown & RFC 4180 CSV payload text when `verbose: true`; never writes files over MCP). |
+| `fabrica_preflight` | Yes | Runs local static cross-OS preflight checks (`fmt`, 3-OS cross-target `clippy -D warnings`, auto-detected `embed`) within bounded `wait_ms` (`test`/`wsl` are CLI-only and policy-denied). |
 
 ---
 

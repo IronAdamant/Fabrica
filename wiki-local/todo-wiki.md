@@ -29,3 +29,10 @@
 - [x] Add `tests/audit_and_provision.rs` and `tests/conventions_and_mcp.rs`.
 - [x] Update `COMPLETE_PROJECT_DOCUMENTATION.md`, `LLM_Development.md`, `wiki-local/funcs-*.md`, and `wiki-local/versions/v0.2.0.md`.
 - [x] Pass `cargo fmt --check`, `cargo clippy --locked --all-targets -j 2 -- -D warnings`, `cargo test --locked -j 2`, `velum embed-check src/velum`, `cargo build --release --locked -j 2`, and `cargo install --path . --locked --force -j 2`.
+
+## Phase 4 — Local Cross-OS CI Checker (`fabrica preflight`)
+- [x] **Phase 1A (Windows):** Implement `src/preflight_exec.rs`, `src/preflight_opts.rs`, `src/preflight_plan.rs`, `src/preflight_report.rs`, and `src/preflight.rs` (all `<500` exec LOC, `#![forbid(unsafe_code)]`, zero external deps).
+- [x] Wire `fabrica preflight` CLI and strictly read-only MCP `fabrica_preflight` (`fmt`/`clippy`/`embed` only, `additionalProperties: false`).
+- [x] Add `tests/preflight.rs`, `wiki-local/funcs-preflight.md`, and `wiki-local/versions/v0.3.0.md`; verify 3-OS cross-target clippy, tests, and dogfooding on Windows.
+- [ ] **Phase 1B (macOS):** Verify natively on macOS (`aarch64-apple-darwin` host + cross-target Windows/Linux clippy + clean-home native tests).
+- [ ] **Phase 1C (Arch Linux):** Verify natively on Arch Linux (both `rustup` and `pacman -S rust` paths + `XDG_*` clean-home isolation + cross-target Windows/macOS clippy).

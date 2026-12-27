@@ -24,8 +24,11 @@ flowchart TD
     catalog --> prov
     cli --> prov
     cli --> base
+    cli --> pf["Local Cross-OS CI Preflight (src/preflight*.rs)"]
+    mcp -->|"Read-only fmt/clippy/embed"| pf
     audit --> compact["Compact Response Shaper (src/velum/compact.rs)"]
     probe --> compact
+    pf --> compact
     base -->|"Starter tools/ast-grep/ packs"| chisel["Chisel RunnerGate"]
     probe -->|"Uniform 5-state tool_ledger"| harness["Mem-Harness Suite (Backend 18)"]
 ```
@@ -42,6 +45,7 @@ flowchart TD
 | [libraries-external.md](libraries-external.md) | Zero external Rust crate policy + verified native package managers & probed offline developer CLIs. |
 | [funcs-probe.md](funcs-probe.md) | First-principles API & behavior guide for `catalog`, `ecosystems`, `probe`, and `ready`. |
 | [funcs-baseline-audit-provision.md](funcs-baseline-audit-provision.md) | First-principles API & behavior guide for `baseline_templates`, `baseline`, `audit`, `provision`, `cli`, and `mcp`. |
+| [funcs-preflight.md](funcs-preflight.md) | First-principles API & behavior guide for `preflight_exec`, `preflight_opts`, `preflight_plan`, `preflight_report`, and `preflight`. |
 | [todo-wiki.md](todo-wiki.md) | Phased implementation and verification checklist. |
 | [versions/v0.1.0.md](versions/v0.1.0.md) | Initial Phase 0.0 specification log (`2026-12-25`). |
 | [versions/v0.2.0.md](versions/v0.2.0.md) | Phases 1–3 implementation release log (`2026-12-25`). |
@@ -55,6 +59,8 @@ flowchart TD
 | [versions/v0.2.9.md](versions/v0.2.9.md) | Embedded `Velum v0.3.4` core subset sync log (`2026-12-25`). |
 | [versions/v0.2.10.md](versions/v0.2.10.md) | Embedded `Velum v0.3.5` core subset sync + `C2-E2E-1` log (`2026-12-25`). |
 | [versions/v0.2.11.md](versions/v0.2.11.md) | Embedded `Velum v0.3.6` core subset sync log (`2026-12-25`). |
+| [versions/v0.2.12.md](versions/v0.2.12.md) | `ast-grep` / OS `sg` collision guard log (`2026-12-26`). |
+| [versions/v0.3.0.md](versions/v0.3.0.md) | `fabrica preflight` local cross-OS CI checker (Phase 1A) log (`2026-12-27`). |
 
 ---
 
